@@ -80,6 +80,41 @@ class ReleaseTagsTest(unittest.TestCase):
                 False,
                 ["0.10.11", "0.10.11-ccc", "0.10"],
             ),
+            (
+                "release candidate",
+                "1.0.0-rc1+abc",
+                ["0.10.22+def"],
+                True,
+                ["1.0.0-rc1", "1.0.0-rc1-abc", "1.0-rc"],
+            ),
+            (
+                "numeric candidate ordering",
+                "1.0.0-rc10+bbb",
+                ["1.0.0-rc2+aaa"],
+                False,
+                ["1.0.0-rc10", "1.0.0-rc10-bbb", "1.0-rc"],
+            ),
+            (
+                "older candidate rebuild",
+                "1.0.0-rc2+aaa",
+                ["1.0.0-rc10+bbb"],
+                False,
+                ["1.0.0-rc2", "1.0.0-rc2-aaa"],
+            ),
+            (
+                "final after candidate",
+                "1.0.0+bbb",
+                ["1.0.0-rc1+aaa"],
+                True,
+                ["1.0.0", "1.0.0-bbb", "1.0", "latest"],
+            ),
+            (
+                "candidate of a later patch",
+                "1.0.0+bbb",
+                ["1.0.1-rc1+ccc"],
+                False,
+                ["1.0.0", "1.0.0-bbb", "1.0"],
+            ),
         ]
         for name, version, history, latest, expected in cases:
             with self.subTest(name):
@@ -88,8 +123,12 @@ class ReleaseTagsTest(unittest.TestCase):
                 )
 
     def test_invalid_release_rejected(self) -> None:
-        with self.assertRaisesRegex(Fail, "Invalid release"):
-            publish.release_tags("nightly", False, [])
+        for version in ["nightly", "1.0.0-beta1+abc", "1.0.0-rc01+abc", "1.0.0-rc1"]:
+            with (
+                self.subTest(version),
+                self.assertRaisesRegex(Fail, "Invalid release"),
+            ):
+                publish.release_tags(version, False, [])
 
     def test_missing_history_fails_closed(self) -> None:
         with self.assertRaisesRegex(Fail, "Cannot read"):
@@ -548,6 +587,33 @@ class ReleaseTest(WorkspaceTest):
             commands[0],
             ["git", "pull", "--ff-only"],
             "history refreshed before selection",
+        )
+
+    def test_prepare_release_candidate(self) -> None:
+        # An upstream release candidate is built but never marked latest.
+        publish.write_json("versions.json", {"bookworm": [VERSION]})
+        self.enterContext(
+            mock.patch.dict(
+                os.environ,
+                {
+                    "CHANNEL": "release",
+                    "INPUT_VERSION": "",
+                    "INPUT_BASE": "all",
+                    "GITHUB_OUTPUT": "outputs",
+                },
+            )
+        )
+        self.record_commands()
+        upstream = '{"items":[{"name":"moonc","version":"v1.0.0-rc1+abc (date)"}]}'
+        with mock.patch.object(publish, "capture", lambda *args: upstream):
+            release.prepare()
+        outputs = dict(
+            line.split("=", 1) for line in Path("outputs").read_text().splitlines()
+        )
+        self.assertEqual(outputs["version"], "1.0.0-rc1+abc")
+        self.assertEqual(outputs["latest"], "false", "candidate is not latest")
+        self.assertEqual(
+            json.loads(outputs["matrix"])["include"], BASES, "every base builds"
         )
 
 

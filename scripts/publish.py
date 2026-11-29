@@ -8,12 +8,17 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import NotRequired, TypedDict, cast
 
+# Upstream ships release candidates such as 1.0.0-rc1+3c0520448 on its release
+# channel. Only the rcN form is accepted: the X.Y-rc tag and the ordering below
+# assume it, so another pre-release form needs a new tagging decision first.
 VERSION_PATTERN = re.compile(
-    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\+([0-9a-f]+)"
+    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"(?:-rc(0|[1-9][0-9]*))?\+([0-9a-f]+)"
 )
 SUFFIX_PATTERN = re.compile(r"(?:-[a-z0-9][a-z0-9.-]*)?")
 
-type Version = tuple[int, int, int, str]
+# (major, minor, patch, rc, commit); rc is None for a final release.
+type Version = tuple[int, int, int, int | None, str]
 type History = dict[str, list[str]]
 
 
@@ -64,8 +69,12 @@ def parse_version(version: object) -> Version:
     match = VERSION_PATTERN.fullmatch(version) if isinstance(version, str) else None
     if not match:
         raise Fail(f"Invalid release version: {version}")
-    major, minor, patch, commit = match.groups()
-    return int(major), int(minor), int(patch), commit
+    major, minor, patch, rc, commit = match.groups()
+    return int(major), int(minor), int(patch), None if rc is None else int(rc), commit
+
+
+def is_prerelease(version: str) -> bool:
+    return parse_version(version)[3] is not None
 
 
 def read_json(path: str) -> object:
@@ -133,21 +142,35 @@ def read_versions(path: str) -> History:
     return cast(History, history)
 
 
+def plain_tag(version: str) -> str:
+    major, minor, patch, rc, _ = parse_version(version)
+    return f"{major}.{minor}.{patch}" + ("" if rc is None else f"-rc{rc}")
+
+
 def exact_tag(version: str) -> str:
-    major, minor, patch, commit = parse_version(version)
-    return f"{major}.{minor}.{patch}-{commit}"
+    return f"{plain_tag(version)}-{parse_version(version)[4]}"
 
 
 def release_tags(version: str, latest: bool, history: Iterable[str]) -> list[str]:
-    major, minor, patch, _ = parse_version(version)
-    # Rebuilding an older patch must not move the minor tag backward.
+    major, minor, patch, rc, _ = parse_version(version)
+    # Rebuilding an older patch must not move the series tag backward.
     # Rebuilding the newest patch may refresh it with a new base image.
+    # Finals and release candidates are ranked apart, so neither holds back the
+    # other's series tag.
     newest = True
     for published in history:
-        a, b, c, _ = parse_version(published)
-        if a == major and b == minor and c > patch:
+        a, b, c, d, _ = parse_version(published)
+        if a != major or b != minor or (d is None) != (rc is None):
+            continue
+        if (c, d or 0) > (patch, rc or 0):
             newest = False
-    tags = [f"{major}.{minor}.{patch}", exact_tag(version)]
+    tags = [plain_tag(version), exact_tag(version)]
+    if rc is not None:
+        # Like the official python and ruby images, a release candidate never
+        # takes X.Y or latest, even though upstream's install script serves it.
+        if newest:
+            tags.append(f"{major}.{minor}-rc")
+        return tags
     if newest:
         tags.append(f"{major}.{minor}")
     if latest:

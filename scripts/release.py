@@ -71,7 +71,9 @@ def prepare() -> None:
         p.parse_version(upstream)
         version = requested or upstream
         p.parse_version(version)
-        latest = version == upstream
+        # A release candidate leaves latest, and so the README example, on the
+        # newest final release.
+        latest = version == upstream and not p.is_prerelease(version)
     # Automatic runs retry only the current release, never a backlog. An explicit
     # version forces selected bases to rebuild even when history records success.
     selected = select_bases(bases, history, version, selector, bool(requested))

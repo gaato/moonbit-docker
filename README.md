@@ -21,8 +21,9 @@ Run tests in the current directory:
 podman run --rm -it -v "$PWD:/work:Z" ghcr.io/gaato/moonbit:latest moon test
 ```
 
-Use `:nightly` to try the nightly toolchain, or a version tag such as `:0.10`
-to stay on a release series.
+Use `:nightly` to try the nightly toolchain, `:1.0-rc` to try the 1.0
+release candidates, or a version tag such as `:0.10` to stay on a release
+series.
 
 ### Multi-stage builds
 
@@ -81,15 +82,23 @@ release tag, the same as the rest of the base.
 
 | Tag | Meaning |
 |---|---|
-| `latest` | Latest published upstream release for the base |
+| `latest` | Latest published final release for the base |
 | `nightly` | Upstream nightly, rebuilt daily |
 | `nightly-YYYYMMDD` | First successful nightly publication on that UTC date |
 | `0.10` | Latest published patch release in the `0.10.x` series |
 | `0.10.14` | Release version without the build hash |
 | `0.10.14-7d59c7ec9` | Exact upstream version `0.10.14+7d59c7ec9` |
+| `1.0-rc` | Latest published release candidate in the `1.0.x` series |
+| `1.0.0-rc1` | Release candidate without the build hash |
+| `1.0.0-rc1-3c0520448` | Exact upstream version `1.0.0-rc1+3c0520448` |
 
 Minor tags stay within their series: `0.10` does not move to `0.11`.
 Dated nightly tags are preserved after publication.
+
+Upstream ships release candidates such as `1.0.0-rc1` on its release
+channel, so its install script installs them by default. Here they get only
+the tags above: `latest` and `1.0` wait for the final `1.0.0`. `1.0-rc`
+stays on the last release candidate after that.
 
 Upstream makes breaking changes in patch releases too, and has reissued a
 patch version under a new build hash, which moves a tag such as `0.10.19`.
@@ -115,7 +124,7 @@ The Build workflow accepts an upstream `version` such as
 builds the current release for bases that have not published it yet.
 The nightly workflow also accepts `base`.
 
-When the latest release has been published on every base, the Build
+When the latest final release has been published on every base, the Build
 workflow also moves the multi-stage example above to its exact tag, so
 copied builds start from the current toolchain.
 
