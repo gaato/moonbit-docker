@@ -14,7 +14,7 @@ engine=${ENGINE:-$(command -v podman || command -v docker)}
   moon new hello
   cd hello
   # The RC2 template has no tests. Exercise the runner on actual test code.
-  echo "test \"container smoke\" { assert_eq(\"MoonBit\".length(), 7) }" > cmd/main/container_test.mbt
+  echo "test \"container smoke\" { assert_eq(\"MoonBit\".length(), 7) }" > container_test.mbt
   moon check
   moon test
   moon test --target wasm
