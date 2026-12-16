@@ -89,13 +89,13 @@ release tag, the same as the rest of the base.
 | `0.10.14` | Release version without the build hash |
 | `0.10.14-7d59c7ec9` | Exact upstream version `0.10.14+7d59c7ec9` |
 | `1.0-rc` | Latest published release candidate in the `1.0.x` series |
-| `1.0.0-rc1` | Release candidate without the build hash |
-| `1.0.0-rc1-3c0520448` | Exact upstream version `1.0.0-rc1+3c0520448` |
+| `1.0.0-rc2` | Release candidate without the build hash |
+| `1.0.0-rc2-ca74ebe6d` | Exact upstream version `1.0.0-rc2+ca74ebe6d` |
 
 Minor tags stay within their series: `0.10` does not move to `0.11`.
 Dated nightly tags are preserved after publication.
 
-Upstream ships release candidates such as `1.0.0-rc1` on its release
+Upstream ships release candidates such as `1.0.0-rc2` on its release
 channel, so its install script installs them by default. Here they get only
 the tags above: `latest` and `1.0` wait for the final `1.0.0`. `1.0-rc`
 stays on the last release candidate after that.

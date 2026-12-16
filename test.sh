@@ -13,15 +13,16 @@ engine=${ENGINE:-$(command -v podman || command -v docker)}
   cd /tmp
   moon new hello
   cd hello
+  # The RC2 template has no tests. Exercise the runner on actual test code.
+  echo "test \"container smoke\" { assert_eq(\"MoonBit\".length(), 7) }" > cmd/main/container_test.mbt
   moon check
   moon test
+  moon test --target wasm
   moon run cmd/main
   moon run --target native cmd/main
   moon build --target native --release
   moon build --target js --release
-  # Running the js output spawns node, so this is what proves the base
-  # image still supplies it. moon test --target js would not: the template
-  # has no tests, so it exits before reaching node.
+  # Running the js output spawns the node supplied by the base image.
   moon run --target js cmd/main
   moon build --target wasm --release
 '
